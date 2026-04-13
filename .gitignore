@@ -1,0 +1,9 @@
+temp/
+.claude/
+.playwright-mcp/
+logs/
+samples/
+CLAUDE.md
+intro-text.md
+piano-data.js
+improv-playground.html
