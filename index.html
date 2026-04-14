@@ -790,6 +790,9 @@ input[type=range]::-moz-range-thumb {
 .et-feedback { text-align: center; font-size: .82rem; font-weight: 600; margin-top: 8px; min-height: 22px }
 .et-feedback.ok { color: #27ae60 }
 .et-feedback.no { color: #e74c3c }
+.et-controls { display: flex; align-items: center; justify-content: center; gap: 4px; margin-top: 8px; flex-wrap: wrap }
+.et-ctrl-group { display: inline-flex; gap: 4px }
+.et-ctrl-sep { width: 1px; height: 20px; background: var(--bd); margin: 0 6px }
 
 /* ═══════════════ DRONE SOFT PROMPT ═══════════════ */
 @keyframes dronePulse {
@@ -1382,11 +1385,24 @@ body.wiz-mode .key.wiz-key-choice {
         <div class="et-prompt" id="etPrompt">Какая это ступень?</div>
         <div class="et-btns" id="etBtns"></div>
         <div class="et-feedback" id="etFb"></div>
-        <div style="text-align:center;margin-top:8px">
-            <button class="btn btn-sm" id="etReplay">&#9654; Повторить</button>
-            <button class="btn btn-sm" id="etShow">Подсказка</button>
-            <button class="btn btn-sm" id="etNext">Следующая &rarr;</button>
-            <button class="btn btn-sm" id="etStop" style="margin-left:8px">Завершить</button>
+        <div class="et-controls">
+            <span class="et-ctrl-group">
+                <button class="btn btn-sm" id="etPrev" style="display:none">&larr; Предыдущая</button>
+                <button class="btn btn-sm" id="etNext">Следующая &rarr;</button>
+            </span>
+            <span class="et-ctrl-sep"></span>
+            <span class="et-ctrl-group">
+                <button class="btn btn-sm" id="etReplay">&#9654; Повторить</button>
+                <button class="btn btn-sm" id="etShow">Подсказка</button>
+            </span>
+            <span class="et-ctrl-sep"></span>
+            <button class="btn btn-sm" id="etStop">Завершить</button>
+        </div>
+        <div class="et-opts" style="text-align:center;margin-top:6px">
+            <label style="font-size:.72rem;color:var(--t2);cursor:pointer;user-select:none">
+                <input type="checkbox" id="etAutoNext" style="vertical-align:middle;margin-right:3px">
+                Автопереход при верном ответе
+            </label>
         </div>
         <div class="et-score" id="etScore"></div>
     </div>
@@ -1912,6 +1928,7 @@ function init(){
     $('etReplay').addEventListener('click',etReplay);
     $('etShow').addEventListener('click',etShowPath);
     $('etNext').addEventListener('click',etNext);
+    $('etPrev').addEventListener('click',etPrev);
     $('etStop').addEventListener('click',etStop);
     // URL auto-play
     if(up.get('play')==='1'){setTimeout(()=>{playSc()},600)}
@@ -2043,10 +2060,11 @@ function etDegText(k){
     if(k==='iv')return v?'↑IV':'IV';
     return GN[k];
 }
-const ET={active:false,target:null,score:0,total:0,streak:0,hinted:false};
+const ET={active:false,target:null,score:0,total:0,streak:0,hinted:false,history:[],idx:-1,autoTimer:null};
 function etStart(){
     if(!comp()){alert('Сначала построй лад полностью');return}
     ET.active=true;ET.score=0;ET.total=0;ET.streak=0;ET.hinted=false;
+    ET.history=[];ET.idx=-1;if(ET.autoTimer){clearTimeout(ET.autoTimer);ET.autoTimer=null}
     $('etStart').style.display='none';
     $('etPanel').classList.add('open');
     // Auto-enable drone
@@ -2054,13 +2072,21 @@ function etStart(){
     etNext();
 }
 function etNext(){
+    if(ET.autoTimer){clearTimeout(ET.autoTimer);ET.autoTimer=null}
+    // If browsing history, jump forward first
+    if(ET.idx<ET.history.length-1){ET.idx++;etShowRound(ET.history[ET.idx]);return}
     const notes=scA();if(notes.length<3)return;
-    // Pick random note (include root and octave)
     const candidates=notes.slice();
     if(!candidates.length)return;
     ET.target=candidates[Math.floor(Math.random()*candidates.length)];
+    ET.hinted=false;
+    const round={target:ET.target,answered:false,chosenDeg:null,correctDeg:null,isCorrect:false,hinted:false,scoreCounted:false};
+    ET.history.push(round);
+    ET.idx=ET.history.length-1;
+    etRenderFresh(round);
+}
+function etRenderFresh(round){
     $('etFb').textContent='';$('etFb').className='et-feedback';
-    // Build answer buttons
     const btns=$('etBtns');btns.innerHTML='';
     const allDegs=['i','ii','iii','iv','v','vi','vii'];
     allDegs.forEach(k=>{
@@ -2072,7 +2098,6 @@ function etNext(){
         if(enabled)b.addEventListener('click',()=>etGuess(k,b));
         btns.appendChild(b);
     });
-    // Верхняя I ступень справа
     {
         const b8=document.createElement('button');
         b8.className='et-btn'+(S.en.i?'':' disabled');
@@ -2081,22 +2106,84 @@ function etNext(){
         if(S.en.i)b8.addEventListener('click',()=>etGuess('i8',b8));
         btns.appendChild(b8);
     }
-    // Play the target
+    ET.target=round.target;
     setTimeout(()=>playNote(ET.target),400);
-    ET.hinted=false;
     $('etPrompt').textContent='Какая это ступень?';
-    etUpdateScore();
+    etUpdateScore();etUpdatePrev();
+}
+function etShowRound(round){
+    ET.target=round.target;
+    $('etFb').textContent='';$('etFb').className='et-feedback';
+    const btns=$('etBtns');btns.innerHTML='';
+    const allDegs=['i','ii','iii','iv','v','vi','vii'];
+    allDegs.forEach(k=>{
+        const enabled=S.en[k]&&(k==='i'||k==='v'||dOf(k)!==null);
+        const b=document.createElement('button');
+        b.className='et-btn'+(enabled?'':' disabled');
+        b.dataset.deg=k;
+        b.innerHTML=etDegLabel(k);
+        btns.appendChild(b);
+    });
+    {
+        const b8=document.createElement('button');
+        b8.className='et-btn'+(S.en.i?'':' disabled');
+        b8.dataset.deg='i8';
+        b8.innerHTML='I';
+        btns.appendChild(b8);
+    }
+    if(round.answered){
+        // Show result — buttons disabled, highlight chosen & correct
+        btns.querySelectorAll('.et-btn').forEach(b=>{
+            b.style.pointerEvents='none';
+            const d=b.dataset.deg;
+            const baseChosen=round.chosenDeg==='i8'?'i':round.chosenDeg;
+            const baseCor=round.correctDeg==='i8'?'i':round.correctDeg;
+            if(d===round.chosenDeg||(baseChosen==='i'&&(d==='i'||d==='i8')&&round.chosenDeg===d))
+                b.classList.add(round.isCorrect?'correct':'wrong');
+            if(!round.isCorrect&&(d===round.correctDeg||(baseCor==='i'&&(d==='i'||d==='i8'))))
+                b.classList.add('hint');
+        });
+        if(round.isCorrect){
+            $('etFb').textContent='Верно! '+(etDegText(round.correctDeg==='i8'?'i':round.correctDeg)||'I');
+            $('etFb').className='et-feedback ok';
+        } else {
+            $('etFb').textContent='Это была '+etDegText(round.correctDeg==='i8'?'i':round.correctDeg||'i');
+            $('etFb').className='et-feedback no';
+        }
+    } else {
+        // Unanswered — re-enable buttons for answering
+        btns.querySelectorAll('.et-btn').forEach(b=>{
+            const k=b.dataset.deg;
+            const enabled=k==='i8'?S.en.i:(S.en[k]&&(k==='i'||k==='v'||dOf(k)!==null));
+            if(enabled)b.addEventListener('click',()=>etGuess(k,b));
+        });
+    }
+    setTimeout(()=>playNote(round.target),400);
+    $('etPrompt').textContent=round.answered?'Какая это ступень? (просмотр)':'Какая это ступень?';
+    etUpdateScore();etUpdatePrev();
+}
+function etPrev(){
+    if(ET.autoTimer){clearTimeout(ET.autoTimer);ET.autoTimer=null}
+    if(ET.idx<=0)return;
+    ET.idx--;
+    etShowRound(ET.history[ET.idx]);
+}
+function etUpdatePrev(){
+    $('etPrev').style.display=ET.idx>0?'':'none';
 }
 function etGuess(k,btn){
+    const round=ET.history[ET.idx];
+    if(round.answered)return; // Already answered (history review)
     // Play the note corresponding to chosen degree
     const chosenOff=k==='i'?0:k==='i8'?12:k==='v'?7:dOf(k);
     if(chosenOff!==null)playNote(S.root+chosenOff);
     const correctDeg=etMidToDeg(ET.target);
-    // i and i8 are both correct for each other (both are tоника)
     const baseK=k==='i8'?'i':k;
     const baseCor=correctDeg==='i8'?'i':correctDeg;
     const isCorrect=(baseK===baseCor);
-    if(!ET.hinted)ET.total++;
+    // Save to round
+    round.answered=true;round.chosenDeg=k;round.correctDeg=correctDeg;round.isCorrect=isCorrect;round.hinted=ET.hinted;
+    if(!ET.hinted){ET.total++;round.scoreCounted=true}
     if(isCorrect){
         if(!ET.hinted){ET.score++;ET.streak++}
         btn.classList.add('correct');
@@ -2114,6 +2201,10 @@ function etGuess(k,btn){
     // Disable all buttons
     $('etBtns').querySelectorAll('.et-btn').forEach(b=>b.style.pointerEvents='none');
     etUpdateScore();
+    // Auto-advance on correct answer
+    if(isCorrect&&$('etAutoNext').checked){
+        ET.autoTimer=setTimeout(()=>{ET.autoTimer=null;etNext()},1200);
+    }
 }
 function etUpdateScore(){
     $('etScore').innerHTML=ET.total?`Счёт: <span>${ET.score}/${ET.total}</span> (${Math.round(ET.score/ET.total*100)}%)`:'';}
@@ -2165,8 +2256,10 @@ function etShowPath(){
 }
 function etStop(){
     ET.active=false;
+    if(ET.autoTimer){clearTimeout(ET.autoTimer);ET.autoTimer=null}
     $('etPanel').classList.remove('open');
     $('etStart').style.display='block';
+    $('etPrev').style.display='none';
 }
 
 // ═══════════════ DRONE SOFT PROMPT ═══════════════
