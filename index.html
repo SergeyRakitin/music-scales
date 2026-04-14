@@ -1311,7 +1311,7 @@ body.wiz-mode .key.wiz-key-choice {
         <button class="btn btn-drone split-main" id="dB">Дрон</button><button class="btn split-arr" id="dArr" onclick="togDD('dDd')"><svg width="10" height="6" viewBox="0 0 10 6"><path d="M0 0l5 6 5-6z" fill="#9A8E80"/></svg></button>
         <div class="split-dd" id="dDd">
             <div class="dd-row">
-                <div class="cg w"><span class="cl">Громкость</span><input type="range" id="dV" min="0" max="100" value="30"></div>
+                <div class="cg w"><span class="cl">Громкость</span><input type="range" id="dV" min="0" max="100" value="50"></div>
                 <div class="cg"><span class="cl">Тембр</span><select id="dT"><option value="synth">Синтезатор</option><option value="tanpura">Танпура</option></select></div>
             </div>
             <div class="dd-row">
@@ -1400,7 +1400,7 @@ body.wiz-mode .key.wiz-key-choice {
 </div>
 
 <!-- GUIDE PANEL -->
-<button class="gp-btn" id="gpBtn" onclick="togGP()">? Гайды</button>
+<button class="gp-btn" id="gpBtn" onclick="togGP()">🎓 С чего начать: гайды</button>
 <div class="gp" id="gP">
 <div class="gp-hd">
 <div class="gp-tabs">
@@ -1638,7 +1638,7 @@ const GCA={
 };
 function o2g(off){off=((off%12)+12)%12;if(off===0)return'i';if(off<=2)return'ii';if(off<=4)return'iii';if(off<=6)return'iv';if(off===7)return'v';if(off<=9)return'vi';return'vii'}
 
-const S={root:60,not:'sharp',deg:{ii:null,iii:null,iv:null,vi:null,vii:null},en:{i:1,ii:1,iii:1,iv:1,v:1,vi:1,vii:1},bD:false,shN:true,shI:false,sndM:'synth',dec:75,bpm:90,nVol:50,drOn:false,drV:30,drO:-1,drI:'synth',dr5:false,dr4:false,dr8:false,hold:false,playing:false,pDir:'both',kP:{},kE:{}};
+const S={root:60,not:'sharp',deg:{ii:null,iii:null,iv:null,vi:null,vii:null},en:{i:1,ii:1,iii:1,iv:1,v:1,vi:1,vii:1},bD:false,shN:true,shI:false,sndM:'synth',dec:75,bpm:90,nVol:50,drOn:false,drV:50,drO:-1,drI:'synth',dr5:false,dr4:false,dr8:false,hold:false,playing:false,pDir:'both',kP:{},kE:{}};
 
 // UNDO
 const UH=[];
@@ -1698,10 +1698,10 @@ function stopH(){if(!hRef)return;const c=cx(),n=c.currentTime,dt=decT();hRef.g.g
 
 function togDr(){const c=cx();if(!c)return;const n=c.currentTime;if(dN){dGN.gain.linearRampToValueAtTime(0,n+.8);const ns=dN;setTimeout(()=>ns.forEach(x=>{try{x.stop()}catch(e){}}),1e3);dN=null;dGN=null;S.drOn=false;$('dB').classList.remove('on');$('dB').innerHTML='Дрон';return}
 const bf=m2f(S.root+S.drO*12);dGN=c.createGain();dGN.gain.setValueAtTime(0,n);dGN.connect(ac.destination);
-const v=S.drV/100*.45,ns=[],fs=[bf];if(S.dr5)fs.push(bf*1.5);if(S.dr4)fs.push(bf*4/3);if(S.dr8)fs.push(bf*2);
+const v=S.drV/100*.75,ns=[],fs=[bf];if(S.dr5)fs.push(bf*1.5);if(S.dr4)fs.push(bf*4/3);if(S.dr8)fs.push(bf*2);
 fs.forEach(fr=>{if(S.drI==='tanpura'){[1,2,3,4,5,6,7,8,10,12].forEach((h,i)=>{const s=c.createOscillator(),g=c.createGain();s.type='sine';s.frequency.value=fr*h;g.gain.value=[1,.6,.4,.3,.22,.16,.12,.08,.05,.03][i]*.04/fs.length;const l=c.createOscillator(),lg=c.createGain();l.type='sine';l.frequency.value=.3+i*.2;lg.gain.value=fr*h*.003;l.connect(lg);lg.connect(s.frequency);s.connect(g);g.connect(dGN);s.start(n);l.start(n);ns.push(s,l)})}else{const a=.2/fs.length;[1,1.002,2].forEach((r,i)=>{const s=c.createOscillator(),g=c.createGain();s.type='sine';s.frequency.value=fr*r;g.gain.value=a*[1,.7,.2][i];s.connect(g);g.connect(dGN);s.start(n);ns.push(s)})}});
 dGN.gain.linearRampToValueAtTime(v,n+1);dN=ns;S.drOn=true;$('dB').classList.add('on');$('dB').innerHTML='&#9632; Стоп'}
-function uDV(){if(dGN)dGN.gain.linearRampToValueAtTime(S.drV/100*.45,cx().currentTime+.1)}
+function uDV(){if(dGN)dGN.gain.linearRampToValueAtTime(S.drV/100*.75,cx().currentTime+.1)}
 function rDr(){if(S.drOn){dN.forEach(x=>{try{x.stop()}catch(e){}});dN=null;dGN=null;S.drOn=false;$('dB').classList.remove('on');togDr()}}
 async function playSc(){if(S.playing){S.playing=false;return}S.playing=true;$('pB').classList.add('on');$('pB').innerHTML='&#9632; Стоп';const up=scA();let sq;if(S.pDir==='up')sq=[...up];else if(S.pDir==='down')sq=[...up].reverse();else sq=[...up,...[...up].reverse()];if(S.bD){const r=S.root,d=[r];['vii','vi'].forEach(k=>{const o=dOf(k);if(o!==null)d.push(r-(12-o))});if(S.en.v)d.push(r-5);sq=[...sq,...d,...[...d].reverse().slice(1)]}const iv=60/S.bpm*1e3;for(let i=0;i<sq.length;i++){if(!S.playing)break;playNote(sq[i]);await new Promise(r=>setTimeout(r,iv))}S.playing=false;$('pB').classList.remove('on');$('pB').innerHTML='&#9654; Играть лад'}
 
